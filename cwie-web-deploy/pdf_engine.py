@@ -125,69 +125,73 @@ class CWIEPDFEngine:
         """
         slot_index: 0 for top entry, 1 for bottom entry.
         """
-        dy = 0.0 if slot_index == 0 else 392.23
+        # Page 2 (index 1) and Pages 3-53 (index 2..52) have slightly different margins in template.pdf
+        is_page_two = (page.number == 1)
+        px = 0.0 if is_page_two else 2.40
+        py = 0.0 if is_page_two else -9.74
+        dy = py + (0.0 if slot_index == 0 else 392.23)
         font = self._get_font(False)
         
         def draw_centered(cx, y, text, fsize=11):
             w = font.text_length(text, fontsize=fsize)
-            page.insert_text(pymupdf.Point(cx - w/2, y + dy), text, fontsize=fsize, fontname='sarabun_r', color=ink_rgb)
+            page.insert_text(pymupdf.Point(cx + px - w/2, y + dy), text, fontsize=fsize, fontname='sarabun_r', color=ink_rgb)
 
-        # 1. Date (Calibrated)
+        # 1. Date (Calibrated above underline)
         date_str = entry.get('date', '')
         day, month, year = self.parse_date(date_str)
         if day:
-            draw_centered(70, 76.5, day, 11)
+            draw_centered(70, 74.8, day, 11)
         if month:
-            draw_centered(120, 76.5, month, 11)
+            draw_centered(120, 74.8, month, 11)
         if year:
-            draw_centered(162, 76.5, year, 11)
+            draw_centered(162, 74.8, year, 11)
             
-        # 2. Time (Calibrated)
+        # 2. Time (Calibrated above underline)
         time_start = entry.get('time_start', '')
         if time_start:
             if not time_start.endswith('น.') and not time_start.endswith('น'):
                 time_start += ' น.'
-            draw_centered(383, 76.5, time_start, 11)
+            draw_centered(383, 74.8, time_start, 11)
             
         time_end = entry.get('time_end', '')
         if time_end:
             if not time_end.endswith('น.') and not time_end.endswith('น'):
                 time_end += ' น.'
-            draw_centered(522, 76.5, time_end, 11)
+            draw_centered(522, 74.8, time_end, 11)
             
         # 3. Tasks (ลักษณะงานที่ได้ปฏิบัติ)
         tasks = entry.get('tasks', '')
         t_lines = self.wrap_thai(tasks, [380, 495, 495], fontsize=11)
         if len(t_lines) > 0 and t_lines[0]:
-            page.insert_text(pymupdf.Point(155, 101.0 + dy), t_lines[0], fontsize=11, fontname='sarabun_r', color=ink_rgb)
+            page.insert_text(pymupdf.Point(155 + px, 100.2 + dy), t_lines[0], fontsize=11, fontname='sarabun_r', color=ink_rgb)
         for idx, l in enumerate(t_lines[1:3]):
             if l:
-                page.insert_text(pymupdf.Point(40, 124.5 + idx * 23.5 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
+                page.insert_text(pymupdf.Point(40 + px, 123.6 + idx * 23.4 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
                 
         # 4. Problems (ปัญหาที่พบ)
         problems = entry.get('problems', '')
         p_lines = self.wrap_thai(problems, [435, 495, 495], fontsize=11)
         if len(p_lines) > 0 and p_lines[0]:
-            page.insert_text(pymupdf.Point(102, 171.5 + dy), p_lines[0], fontsize=11, fontname='sarabun_r', color=ink_rgb)
+            page.insert_text(pymupdf.Point(102 + px, 170.5 + dy), p_lines[0], fontsize=11, fontname='sarabun_r', color=ink_rgb)
         for idx, l in enumerate(p_lines[1:3]):
             if l:
-                page.insert_text(pymupdf.Point(40, 195.0 + idx * 23.5 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
+                page.insert_text(pymupdf.Point(40 + px, 193.9 + idx * 23.4 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
                 
         # 5. Solutions (แนวทางแก้ไขปัญหา)
         solutions = entry.get('solutions', '')
         s_lines = self.wrap_thai(solutions, [395, 495, 495], fontsize=11)
         if len(s_lines) > 0 and s_lines[0]:
-            page.insert_text(pymupdf.Point(142, 242.0 + dy), s_lines[0], fontsize=11, fontname='sarabun_r', color=ink_rgb)
+            page.insert_text(pymupdf.Point(142 + px, 240.9 + dy), s_lines[0], fontsize=11, fontname='sarabun_r', color=ink_rgb)
         for idx, l in enumerate(s_lines[1:3]):
             if l:
-                page.insert_text(pymupdf.Point(40, 265.5 + idx * 23.5 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
+                page.insert_text(pymupdf.Point(40 + px, 264.3 + idx * 23.4 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
                 
         # 6. Advisor feedback (ข้อเสนอแนะจากพนักงานที่ปรึกษา)
         feedback = entry.get('feedback', '')
         f_lines = self.wrap_thai(feedback, [495, 495], fontsize=11)
         for idx, l in enumerate(f_lines[:2]):
             if l:
-                page.insert_text(pymupdf.Point(40, 335.5 + idx * 23.5 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
+                page.insert_text(pymupdf.Point(40 + px, 334.6 + idx * 23.4 + dy), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
                 
         # 7. Signature & Advisor Name
         advisor_name = entry.get('advisor_name') or (default_advisor.get('name') if default_advisor else '')
@@ -198,24 +202,24 @@ class CWIEPDFEngine:
             try:
                 header, encoded = sig_data.split(',', 1)
                 img_bytes = base64.b64decode(encoded)
-                sig_rect = pymupdf.Rect(370, 355 + dy, 470, 382 + dy)
+                sig_rect = pymupdf.Rect(370 + px, 354 + dy, 470 + px, 381 + dy)
                 page.insert_image(sig_rect, stream=img_bytes, keep_proportion=True)
             except Exception as e:
                 print('Error inserting signature image:', e)
         elif entry.get('advisor_sign_text') or (default_advisor and default_advisor.get('advisor_sign_text')):
             sign_text = entry.get('advisor_sign_text') or default_advisor.get('advisor_sign_text')
-            draw_centered(418, 381.0, sign_text, 11)
+            draw_centered(418, 381.5, sign_text, 11)
             
         if advisor_name:
-            clean_name = advisor_name.strip()
-            formatted_name = clean_name if clean_name.startswith('(') else f"( {clean_name} )"
-            draw_centered(441.5, 405.0, formatted_name, 11)
+            clean_name = advisor_name.strip().lstrip('(').rstrip(')').strip()
+            if clean_name:
+                draw_centered(441.5, 405.0, clean_name, 11)
 
     def fill_notes(self, page, notes_text, ink_rgb):
         lines = self.wrap_thai(notes_text, [520] * 28, fontsize=11)
         for i, l in enumerate(lines[:28]):
             if l:
-                y = 96.0 + i * 23.44
+                y = 92.5 + i * 23.44
                 page.insert_text(pymupdf.Point(45, y), l, fontsize=11, fontname='sarabun_r', color=ink_rgb)
 
     def generate_pdf(self, form_data, export_mode='all'):
