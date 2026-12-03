@@ -97,50 +97,72 @@ class CWIEPDFEngine:
         # default official navy blue
         return (0.02, 0.15, 0.45)
 
+    def _draw_cover_dash(self, page, x0, x1, y):
+        page.draw_line(
+            pymupdf.Point(x0, y + 0.8), pymupdf.Point(x1, y + 0.8),
+            color=(0.05, 0.1, 0.2), width=1.6, dashes="[6 4]"
+        )
+        page.draw_line(
+            pymupdf.Point(x0, y), pymupdf.Point(x1, y),
+            color=(1, 1, 1), width=1.3, dashes="[6 4]"
+        )
+
     def fill_cover(self, page, cover_data):
         page.insert_font(fontname='sarabun_b', fontfile=self.font_bold_path)
         page.insert_font(fontname='sarabun_r', fontfile=self.font_regular_path)
         font_b = self._get_font(bold=True)
-        
+
+        def draw_centered_b(cx, y, text, fsize=12.0):
+            w = font_b.text_length(text, fontsize=fsize)
+            page.insert_text(
+                pymupdf.Point(cx - w / 2, y), text,
+                fontsize=fsize, fontname='sarabun_b', color=(1, 1, 1)
+            )
+
         company = cover_data.get('company', '')
         student_name = cover_data.get('student_name', '')
         student_id = cover_data.get('student_id', '')
         major = cover_data.get('major', '')
-        
-        # Line 1: ปฏิบัติงาน ณ (y = 607, wraps safely before circular photo at x ~ 352)
+
+        # Line 1: ปฏิบัติงาน ณ (dashed line x=163..348, cx=255.5; wraps cleanly with matching dash)
         if company:
-            c_lines = self.wrap_thai(company, [185, 305, 305], fontsize=12.0, bold=True)
+            c_lines = self.wrap_thai(company, [182, 304, 304], fontsize=12.0, bold=True)
             if len(c_lines) >= 1 and c_lines[0]:
-                page.insert_text(pymupdf.Point(165, 607), c_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+                draw_centered_b(255.5, 604.5, c_lines[0], 12.0)
             for idx, l in enumerate(c_lines[1:3]):
                 if l:
-                    page.insert_text(pymupdf.Point(40, 629 + idx * 20), l, fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
-            
-        # Line 2: จัดทำโดย (y = 694, keeps student_id together on line 2 if too wide)
+                    dash_y = 635.5 + idx * 24.0
+                    self._draw_cover_dash(page, 40, 347, dash_y)
+                    draw_centered_b(193.5, dash_y - 7.5, l, 12.0)
+
+        # Line 2: จัดทำโดย (dashed line x=124..347, cx=235.5; auto-shrinks slightly to fit 1 line if close)
         id_part = f"รหัส {student_id}" if student_id else ""
         combined_by = f"{student_name}   {id_part}".strip()
         if combined_by:
-            if font_b.text_length(combined_by, fontsize=12.0) <= 225:
-                page.insert_text(pymupdf.Point(125, 694), combined_by, fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+            if font_b.text_length(combined_by, fontsize=12.0) <= 220:
+                draw_centered_b(235.5, 692.5, combined_by, 12.0)
+            elif font_b.text_length(combined_by, fontsize=10.5) <= 220:
+                draw_centered_b(235.5, 692.5, combined_by, 10.5)
             elif student_name and id_part:
-                name_lines = self.wrap_thai(student_name, [225], fontsize=12.0, bold=True)
+                name_lines = self.wrap_thai(student_name, [220], fontsize=11.5, bold=True)
                 if name_lines and name_lines[0]:
-                    page.insert_text(pymupdf.Point(125, 694), name_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
-                page.insert_text(pymupdf.Point(125, 711), id_part, fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+                    draw_centered_b(235.5, 692.5, name_lines[0], 11.5)
+                draw_centered_b(235.5, 710.0, id_part, 11.0)
             else:
-                b_lines = self.wrap_thai(combined_by, [225, 225], fontsize=12.0, bold=True)
+                b_lines = self.wrap_thai(combined_by, [220, 220], fontsize=11.5, bold=True)
                 if len(b_lines) >= 1 and b_lines[0]:
-                    page.insert_text(pymupdf.Point(125, 694), b_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+                    draw_centered_b(235.5, 692.5, b_lines[0], 11.5)
                 if len(b_lines) >= 2 and b_lines[1]:
-                    page.insert_text(pymupdf.Point(125, 711), b_lines[1], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
-            
-        # Line 3: สาขาวิชา (y = 727, wraps cleanly onto 2 lines if long)
+                    draw_centered_b(235.5, 710.0, b_lines[1], 11.0)
+
+        # Line 3: สาขาวิชา (dashed line x=103..342, cx=222.5; wraps cleanly onto line 2 with matching dash)
         if major:
-            m_lines = self.wrap_thai(major, [240, 295], fontsize=12.0, bold=True)
+            m_lines = self.wrap_thai(major, [238, 304], fontsize=12.0, bold=True)
             if len(m_lines) >= 1 and m_lines[0]:
-                page.insert_text(pymupdf.Point(105, 727), m_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+                draw_centered_b(222.5, 725.5, m_lines[0], 12.0)
             if len(m_lines) >= 2 and m_lines[1]:
-                page.insert_text(pymupdf.Point(40, 747), m_lines[1], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+                self._draw_cover_dash(page, 40, 344, 756.5)
+                draw_centered_b(192.0, 749.0, m_lines[1], 12.0)
 
     def fill_entry(self, page, entry, slot_index, ink_rgb, default_advisor=None):
         """
