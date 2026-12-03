@@ -100,26 +100,47 @@ class CWIEPDFEngine:
     def fill_cover(self, page, cover_data):
         page.insert_font(fontname='sarabun_b', fontfile=self.font_bold_path)
         page.insert_font(fontname='sarabun_r', fontfile=self.font_regular_path)
+        font_b = self._get_font(bold=True)
         
         company = cover_data.get('company', '')
         student_name = cover_data.get('student_name', '')
         student_id = cover_data.get('student_id', '')
         major = cover_data.get('major', '')
         
-        # Line 1: ปฏิบัติงาน ณ (y = 607)
+        # Line 1: ปฏิบัติงาน ณ (y = 607, wraps safely before circular photo at x ~ 352)
         if company:
-            page.insert_text(pymupdf.Point(165, 607), company, fontsize=12.5, fontname='sarabun_b', color=(1, 1, 1))
+            c_lines = self.wrap_thai(company, [185, 305, 305], fontsize=12.0, bold=True)
+            if len(c_lines) >= 1 and c_lines[0]:
+                page.insert_text(pymupdf.Point(165, 607), c_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+            for idx, l in enumerate(c_lines[1:3]):
+                if l:
+                    page.insert_text(pymupdf.Point(40, 629 + idx * 20), l, fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
             
-        # Line 2: จัดทำโดย (y = 694)
-        by_text = student_name
-        if student_id:
-            by_text += f"   รหัส {student_id}"
-        if by_text.strip():
-            page.insert_text(pymupdf.Point(125, 694), by_text, fontsize=12.5, fontname='sarabun_b', color=(1, 1, 1))
+        # Line 2: จัดทำโดย (y = 694, keeps student_id together on line 2 if too wide)
+        id_part = f"รหัส {student_id}" if student_id else ""
+        combined_by = f"{student_name}   {id_part}".strip()
+        if combined_by:
+            if font_b.text_length(combined_by, fontsize=12.0) <= 225:
+                page.insert_text(pymupdf.Point(125, 694), combined_by, fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+            elif student_name and id_part:
+                name_lines = self.wrap_thai(student_name, [225], fontsize=12.0, bold=True)
+                if name_lines and name_lines[0]:
+                    page.insert_text(pymupdf.Point(125, 694), name_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+                page.insert_text(pymupdf.Point(125, 711), id_part, fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+            else:
+                b_lines = self.wrap_thai(combined_by, [225, 225], fontsize=12.0, bold=True)
+                if len(b_lines) >= 1 and b_lines[0]:
+                    page.insert_text(pymupdf.Point(125, 694), b_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+                if len(b_lines) >= 2 and b_lines[1]:
+                    page.insert_text(pymupdf.Point(125, 711), b_lines[1], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
             
-        # Line 3: สาขาวิชา (y = 727)
+        # Line 3: สาขาวิชา (y = 727, wraps cleanly onto 2 lines if long)
         if major:
-            page.insert_text(pymupdf.Point(105, 727), major, fontsize=12.5, fontname='sarabun_b', color=(1, 1, 1))
+            m_lines = self.wrap_thai(major, [240, 295], fontsize=12.0, bold=True)
+            if len(m_lines) >= 1 and m_lines[0]:
+                page.insert_text(pymupdf.Point(105, 727), m_lines[0], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
+            if len(m_lines) >= 2 and m_lines[1]:
+                page.insert_text(pymupdf.Point(40, 747), m_lines[1], fontsize=12.0, fontname='sarabun_b', color=(1, 1, 1))
 
     def fill_entry(self, page, entry, slot_index, ink_rgb, default_advisor=None):
         """
